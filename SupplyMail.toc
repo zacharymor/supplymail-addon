@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: SupplyMail
+## Notes: Mail supplies to named characters. Profession mode covers nine professions. Custom mode keeps the five roles.
+## Author: SupplyMail
+## Version: 1.10.13
+## SavedVariables: SupplyMailDB
+## OptionalDeps: DataStore
+
+SupplyMail.lua
