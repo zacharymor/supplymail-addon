@@ -1561,7 +1561,7 @@ end
 
 local function DebugReport()
   local lines = {}
-  lines[#lines + 1] = "SupplyMail 1.10.13 alt names"
+  lines[#lines + 1] = "SupplyMail 1.10.14 alt names"
   if type(BuildAltDebug) == "function" then
     lines[#lines + 1] = BuildAltDebug()
   else
@@ -2630,6 +2630,7 @@ local function BindBox(box, bucket, key)
     db[bucket][key] = Trim(text)
     if isName then ShowAltWarning(self, text) end
     Refresh()
+    if ui.pushSettings then ui.pushSettings() end
   end)
   box:SetScript("OnEditFocusLost", function(self)
     if uiLock then return end
@@ -2652,6 +2653,7 @@ local function BindBox(box, bucket, key)
     end
     if isName then ShowAltWarning(self, text) end
     Refresh()
+    if ui.pushSettings then ui.pushSettings() end
   end)
 end
 
@@ -2684,6 +2686,7 @@ local function FillBoxes()
   end
   if ui.showMode then ui.showMode() end
   uiLock = false
+  if ui.pushSettings then ui.pushSettings() end
 end
 
 local function DefaultTitle(key)
@@ -2989,6 +2992,7 @@ local function AddKitFromText()
     Status("Reserved " .. label .. ". It is left out of every package.")
   end
   Refresh()
+  if ui.pushSettings then ui.pushSettings() end
 end
 
 local function RemoveKitAt(index)
@@ -3002,6 +3006,7 @@ local function RemoveKitAt(index)
   table.remove(db.kit, index)
   Status("Removed " .. label .. " from the kit.")
   Refresh()
+  if ui.pushSettings then ui.pushSettings() end
 end
 
 local function ToggleBagPick()
@@ -3326,6 +3331,7 @@ local function BuildUI()
     EnsureDB()
     db.mode = "profession"
     if ui.showMode then ui.showMode() end
+    if ui.pushSettings then ui.pushSettings() end
     Refresh()
   end)
   Tip(profMode, "Raw gathers go to Mining, Herbalism, and Skinning. Crafting reagents go to the other six. Each has its own name.")
@@ -3337,6 +3343,7 @@ local function BuildUI()
     EnsureDB()
     db.mode = "custom"
     if ui.showMode then ui.showMode() end
+    if ui.pushSettings then ui.pushSettings() end
     Refresh()
   end)
   Tip(customMode, "The five named roles, paste lists, directory, and kit.")
@@ -4022,6 +4029,259 @@ local function BuildUI()
   end)
   Tip(ui.dirButton, "Opens the item directory in its own window. It does not send mail.")
 
+  local guide = CreateFrame("Frame", "SupplyMailGuide", UIParent, "BackdropTemplate")
+  guide:SetSize(440, 280)
+  guide:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+  guide:SetFrameStrata("DIALOG")
+  if guide.SetFrameLevel then guide:SetFrameLevel(60) end
+  guide:SetClampedToScreen(true)
+  guide:SetMovable(true)
+  guide:EnableMouse(true)
+  ApplyDialogChrome(guide)
+  local guideHeader = guide:CreateTexture(nil, "ARTWORK")
+  guideHeader:SetSize(280, 64)
+  guideHeader:SetPoint("TOP", 0, 12)
+  guideHeader:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
+  local guideTitle = guide:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  guideTitle:SetPoint("TOP", 0, -2)
+  guideTitle:SetText("SupplyMail")
+  local guideLabel = guide:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  guideLabel:SetPoint("TOP", 0, -26)
+  guideLabel:SetText("Guide")
+  local guideClose = CreateFrame("Button", nil, guide, "UIPanelCloseButton")
+  guideClose:SetPoint("TOPRIGHT", -3, -3)
+  local guideBody = guide:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  guideBody:SetPoint("TOPLEFT", 24, -52)
+  guideBody:SetPoint("TOPRIGHT", -24, -52)
+  guideBody:SetJustifyH("LEFT")
+  guideBody:SetJustifyV("TOP")
+  guideBody:SetWordWrap(true)
+  guideBody:SetHeight(150)
+  local guideSteps = {
+    "SupplyMail sends one package each time you click. Approve all sends the first package. After that letter goes out, click again for the next.",
+    "Open Config once and type who receives each list. Choose Professions or Custom. Those names stay for every character on this account.",
+    "Packaging is automatic. SupplyMail reads your bags and lists what matches. You do not pick the stacks yourself.",
+    "Put items you want to keep on the kit. Kit items are never mailed. Soulbound items and anything you have equipped are never mailed.",
+    "A package for the character you are logged in on stays at the bottom of the list. SupplyMail does not mail that character.",
+    "At a mailbox, click Approve all. That is the send. One package per click.",
+  }
+  local guideStep = 1
+  local guideBack = CreateFrame("Button", nil, guide, "UIPanelButtonTemplate")
+  guideBack:SetSize(80, 22)
+  guideBack:SetPoint("BOTTOMLEFT", 16, 16)
+  guideBack:SetText("Back")
+  local guideNext = CreateFrame("Button", nil, guide, "UIPanelButtonTemplate")
+  guideNext:SetSize(80, 22)
+  guideNext:SetPoint("BOTTOMRIGHT", -16, 16)
+  guideNext:SetText("Next")
+  local function ShowGuideStep()
+    guideBody:SetText(guideSteps[guideStep] or "")
+    if guideStep <= 1 then guideBack:Disable() else guideBack:Enable() end
+    if guideStep >= #guideSteps then
+      guideNext:SetText("Done")
+    else
+      guideNext:SetText("Next")
+    end
+  end
+  local function OpenGuide()
+    guideStep = 1
+    ShowGuideStep()
+    guide:Show()
+  end
+  ui.openGuide = OpenGuide
+  guideBack:SetScript("OnClick", function()
+    if guideStep > 1 then
+      guideStep = guideStep - 1
+      ShowGuideStep()
+    end
+  end)
+  guideNext:SetScript("OnClick", function()
+    if guideStep >= #guideSteps then
+      EnsureDB()
+      db.seenWelcome = true
+      guide:Hide()
+      return
+    end
+    guideStep = guideStep + 1
+    ShowGuideStep()
+  end)
+  guideClose:SetScript("OnClick", function()
+    EnsureDB()
+    db.seenWelcome = true
+    guide:Hide()
+  end)
+  guide:Hide()
+  local guideButton = CreateFrame("Button", nil, configFrame, "UIPanelButtonTemplate")
+  guideButton:SetSize(80, 22)
+  guideButton:SetPoint("LEFT", ui.dirButton, "RIGHT", 8, 0)
+  guideButton:SetText("Guide")
+  guideButton:SetScript("OnClick", OpenGuide)
+  Tip(guideButton, "Opens the walkthrough again.")
+
+  local settingsPanel = CreateFrame("Frame", "SupplyMailSettingsPanel", UIParent)
+  settingsPanel:Hide()
+  local settingsScroll = CreateFrame("ScrollFrame", nil, settingsPanel)
+  settingsScroll:SetAllPoints()
+  local settingsChild = CreateFrame("Frame", nil, settingsScroll)
+  settingsChild:SetSize(420, 1600)
+  settingsScroll:SetScrollChild(settingsChild)
+  settingsScroll:EnableMouseWheel(true)
+  settingsScroll:SetScript("OnMouseWheel", function(_, delta)
+    Wheel(settingsScroll, delta)
+  end)
+  ui.setFields = {}
+  local settingsY = -8
+  local function SettingsLabel(text)
+    local fs = settingsChild:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fs:SetPoint("TOPLEFT", 8, settingsY)
+    fs:SetText(text)
+    settingsY = settingsY - 18
+  end
+  SettingsLabel("Mode")
+  local setProf = CreateFrame("Button", nil, settingsChild, "UIPanelButtonTemplate")
+  setProf:SetSize(140, 22)
+  setProf:SetPoint("TOPLEFT", 8, settingsY)
+  local setCustom = CreateFrame("Button", nil, settingsChild, "UIPanelButtonTemplate")
+  setCustom:SetSize(140, 22)
+  setCustom:SetPoint("LEFT", setProf, "RIGHT", 8, 0)
+  setCustom:SetText("Custom")
+  setProf:SetText("Professions")
+  settingsY = settingsY - 30
+  local function UseMode(mode)
+    if ui.settingsFilling then return end
+    EnsureDB()
+    db.mode = mode
+    if ui.showMode then ui.showMode() end
+    if ui.pushSettings then ui.pushSettings() end
+    Refresh()
+  end
+  setProf:SetScript("OnClick", function() UseMode("profession") end)
+  setCustom:SetScript("OnClick", function() UseMode("custom") end)
+  SettingsLabel("Profession recipients")
+  local pi
+  for pi = 1, #PROFESSIONS do
+    local key = PROFESSIONS[pi].key
+    SettingsLabel(PROFESSIONS[pi].label)
+    local box = MakeEdit(settingsChild, 260)
+    box:SetPoint("TOPLEFT", 8, settingsY)
+    settingsY = settingsY - 26
+    box:SetScript("OnTextChanged", function(self)
+      if ui.settingsFilling or uiLock then return end
+      EnsureDB()
+      db.profNames[key] = Trim(self:GetText() or "")
+      FillBoxes()
+      Refresh()
+    end)
+    ui.setFields["prof:" .. key] = box
+  end
+  SettingsLabel("Custom recipients and include lists")
+  local ri
+  for ri = 1, #ROLES do
+    local key = ROLES[ri].key
+    SettingsLabel(ROLES[ri].label .. " name")
+    local nameBox = MakeEdit(settingsChild, 260)
+    nameBox:SetPoint("TOPLEFT", 8, settingsY)
+    settingsY = settingsY - 26
+    nameBox:SetScript("OnTextChanged", function(self)
+      if ui.settingsFilling or uiLock then return end
+      EnsureDB()
+      db.names[key] = Trim(self:GetText() or "")
+      FillBoxes()
+      Refresh()
+    end)
+    ui.setFields["name:" .. key] = nameBox
+    SettingsLabel(ROLES[ri].label .. " include list")
+    local listBox = MakePaste(settingsChild, 48)
+    listBox.clip:SetPoint("TOPLEFT", settingsChild, "TOPLEFT", 8, settingsY)
+    listBox.clip:SetPoint("RIGHT", settingsChild, "RIGHT", -16, 0)
+    settingsY = settingsY - 56
+    listBox:SetScript("OnTextChanged", function(self)
+      if self.Reflow then self:Reflow() end
+      if ui.settingsFilling or uiLock then return end
+      EnsureDB()
+      db.lists[key] = self:GetText() or ""
+      FillBoxes()
+      Refresh()
+    end)
+    ui.setFields["list:" .. key] = listBox
+  end
+  SettingsLabel("Kit, one item name or id per line")
+  local kitBox = MakePaste(settingsChild, 72)
+  kitBox.clip:SetPoint("TOPLEFT", settingsChild, "TOPLEFT", 8, settingsY)
+  kitBox.clip:SetPoint("RIGHT", settingsChild, "RIGHT", -16, 0)
+  settingsY = settingsY - 80
+  kitBox:SetScript("OnTextChanged", function(self)
+    if self.Reflow then self:Reflow() end
+    if ui.settingsFilling or uiLock then return end
+    EnsureDB()
+    local nextKit = {}
+    local line
+    for line in string.gmatch(self:GetText() or "", "[^\n]+") do
+      local trimmed = Trim(line)
+      if trimmed ~= "" then
+        local id = tonumber(string.match(trimmed, "^(%d+)"))
+        local name = trimmed
+        if id then
+          name = Trim(string.gsub(trimmed, "^%d+%s*", ""))
+          if name == "" then name = LookupNameByID(id) or "" end
+        end
+        nextKit[#nextKit + 1] = { id = id, name = name }
+      end
+    end
+    db.kit = NormalizeKitList(nextKit)
+    FillBoxes()
+    Refresh()
+  end)
+  ui.setFields.kit = kitBox
+  settingsChild:SetHeight(math.abs(settingsY) + 40)
+  ui.pushSettings = function()
+    if not ui.setFields then return end
+    EnsureDB()
+    ui.settingsFilling = true
+    local i
+    for i = 1, #PROFESSIONS do
+      local key = PROFESSIONS[i].key
+      local box = ui.setFields["prof:" .. key]
+      if box then box:SetText(db.profNames[key] or "") end
+    end
+    for i = 1, #ROLES do
+      local key = ROLES[i].key
+      local box = ui.setFields["name:" .. key]
+      if box then box:SetText(db.names[key] or "") end
+      local listBox = ui.setFields["list:" .. key]
+      if listBox then
+        listBox:SetText(db.lists[key] or "")
+        if listBox.Reflow then listBox:Reflow() end
+      end
+    end
+    local kitLines = {}
+    for i = 1, #db.kit do
+      local entry = db.kit[i]
+      if entry.id and entry.name and entry.name ~= "" then
+        kitLines[#kitLines + 1] = tostring(entry.id) .. " " .. entry.name
+      elseif entry.name and entry.name ~= "" then
+        kitLines[#kitLines + 1] = entry.name
+      elseif entry.id then
+        kitLines[#kitLines + 1] = tostring(entry.id)
+      end
+    end
+    if ui.setFields.kit then
+      ui.setFields.kit:SetText(table.concat(kitLines, "\n"))
+      if ui.setFields.kit.Reflow then ui.setFields.kit:Reflow() end
+    end
+    ui.settingsFilling = false
+  end
+  settingsPanel.OnRefresh = function()
+    if ui.pushSettings then ui.pushSettings() end
+  end
+  if Settings and type(Settings.RegisterCanvasLayoutCategory) == "function" and type(Settings.RegisterAddOnCategory) == "function" then
+    local ok, category = pcall(Settings.RegisterCanvasLayoutCategory, settingsPanel, "SupplyMail")
+    if ok and category then
+      pcall(Settings.RegisterAddOnCategory, category)
+    end
+  end
+
+
   ui.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   ui.status:SetPoint("BOTTOMLEFT", 16, 12)
   ui.status:SetPoint("BOTTOMRIGHT", -16, 12)
@@ -4059,8 +4319,11 @@ local function Boot()
   end
   RequestAccountAlts()
   Refresh()
+  if db.seenWelcome ~= true and ui.openGuide then
+    ui.openGuide()
+  end
   if print then
-    print("|cffd7b56dSupplyMail|r 1.10.13 loaded. Type /supplymail if the window is closed.")
+    print("|cffd7b56dSupplyMail|r 1.10.14 loaded. Type /supplymail if the window is closed.")
   end
 end
 
@@ -4228,6 +4491,10 @@ end
 
 SLASH_SUPPLYMAIL1 = "/supplymail"
 SlashCmdList.SUPPLYMAIL = function(msg)
+  if type(msg) == "string" and string.lower(Trim(msg)) == "guide" then
+    if ui.openGuide then ui.openGuide() end
+    return
+  end
   if type(msg) == "string" and (string.lower(Trim(msg)) == "trace" or string.lower(Trim(msg)) == "debug") then
     ShowDebug()
     return
@@ -4323,7 +4590,7 @@ function SupplyMailPreview()
     end
   end
   return {
-    version = "1.10.13",
+    version = "1.10.14",
     alts = AccountAlts(),
     sortNote = "Send mails one package. Approve all mails the first package, then click again for the next.",
     legend = legend,

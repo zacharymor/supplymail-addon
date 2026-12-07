@@ -2,7 +2,7 @@
 ## Title: SupplyMail
 ## Notes: Mail supplies to named characters. Profession mode covers nine professions. Custom mode keeps the five roles.
 ## Author: SupplyMail
-## Version: 1.10.13
+## Version: 1.10.14
 ## SavedVariables: SupplyMailDB
 ## OptionalDeps: DataStore
 
